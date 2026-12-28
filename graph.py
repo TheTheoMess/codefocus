@@ -21,33 +21,34 @@ def find_cnct(fnc): #fnc = fnc address
     global callers
     global callees
     filead = fnc.split("::")[0]
-    for node in ast.walk(fstash[fnc][0]):
-        if isinstance(node,ast.Call):
-            if isinstance(node.func,ast.Name):
-                r = toflookup(node.func.id,filead)
-                for j in r:
-                    if j!=fnc:
-                        callers.setdefault(j,set()).add(fnc)
-                        callees.setdefault(fnc,set()).add(j)
-            elif isinstance(node.func,ast.Attribute):
-                curr = node.func
-                names = []
-                while isinstance(curr,ast.Attribute):
-                    names.append(curr.attr)
-                    curr = curr.value
-                main = ast.unparse(curr)
-                if (main=="self" or main=="cls") and len(names)==1:
-                    clss = fstash[fnc][1]
-                    lookfor = clss+"::"+names[0]
-                    if fstash.get(lookfor,False) and lookfor!=fnc:
-                        callers.setdefault(lookfor,set()).add(fnc)
-                        callees.setdefault(fnc,set()).add(lookfor)
-                else:
-                    r = toflookup(names[0],filead)
+    for i in fstash[fnc][0]:
+        for node in ast.walk(i):
+            if isinstance(node,ast.Call):
+                if isinstance(node.func,ast.Name):
+                    r = toflookup(node.func.id,filead)
                     for j in r:
                         if j!=fnc:
                             callers.setdefault(j,set()).add(fnc)
                             callees.setdefault(fnc,set()).add(j)
+                elif isinstance(node.func,ast.Attribute):
+                    curr = node.func
+                    names = []
+                    while isinstance(curr,ast.Attribute):
+                        names.append(curr.attr)
+                        curr = curr.value
+                    main = ast.unparse(curr)
+                    if (main=="self" or main=="cls") and len(names)==1:
+                        clss = fstash[fnc][1]
+                        lookfor = clss+"::"+names[0]
+                        if fstash.get(lookfor,False) and lookfor!=fnc:
+                            callers.setdefault(lookfor,set()).add(fnc)
+                            callees.setdefault(fnc,set()).add(lookfor)
+                    else:
+                        r = toflookup(names[0],filead)
+                        for j in r:
+                            if j!=fnc:
+                                callers.setdefault(j,set()).add(fnc)
+                                callees.setdefault(fnc,set()).add(j)
 def f_trvrsl(node, prefix = "", clsname = ""):
     global fstash
     global nametof
@@ -56,13 +57,23 @@ def f_trvrsl(node, prefix = "", clsname = ""):
     elif isinstance(node, ast.ClassDef):
         prefix += "::" + node.name
         clsname = prefix
-        fstash[prefix] = [node,None,[(node.lineno, node.end_lineno)]]
+        fstash[prefix] = [[node],None,[(node.lineno, node.end_lineno)]]
     elif isinstance(node, ast.ClassDef) or isinstance(node, ast.FunctionDef) or isinstance(node, ast.AsyncFunctionDef):
         prefix += "::" + node.name
-        if fstash.get(prefix,False):
-            fstash[prefix][2].append((node.lineno,node.end_lineno))
+        start = node.lineno
+        if node.end_lineno==None:
+            end = 0
         else:
-            fstash[prefix] = [node,clsname,[(node.lineno,node.end_lineno)]] #a function class would have been better ig
+            end = node.end_lineno
+        for i in node.decorator_list:
+            start = min(start,i.lineno)
+            if i.end_lineno!=None:
+                end = max(end,i.end_lineno)
+        if fstash.get(prefix,False):
+            fstash[prefix][0].append(node)
+            fstash[prefix][2].append((start,end))
+        else:
+            fstash[prefix] = [[node],clsname,[(start,end)]] #a function class would have been better ig
             nametof.setdefault(node.name,[]).append(prefix)
     for child in ast.iter_child_nodes(node):
         f_trvrsl(child,prefix,clsname)

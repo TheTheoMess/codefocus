@@ -2,45 +2,61 @@ import json
 from pathlib import Path
 from itertools import islice
 from collections import deque
+from subp import get_fnc
 callers={}
 callees={}
 fstash={}
 root = None
 lines = {}
-def append_context(fnc):
+def append_context(fnc: str|tuple):
     global root
     global lines
     with open("context.md","a",encoding="utf-8") as file:
-        file.write(f"###`{fnc}`\n```python\n")
+        file.write(f"### `{fnc}`\n```python\n")
         file.writelines(lines[fnc])
         file.write("\n```\n\n")
-def find_tokens(fnc):
+def find_tokens(fnc: str|tuple):
     global root
     global fstash
     global lines
-    file_path = (root / Path(fnc.split("::")[0])).resolve()
+    if root == None:
+        root = Path()
+    lines[fnc] = []
     t = 0
-    for a in fstash[fnc][1]:
-        start = a[0]-1
-        end = a[1]
-        lines[fnc] = []
+    if isinstance(fnc,str):
+        file_path = (root / Path(fnc.split("::")[0])).resolve()
+        for a in fstash[fnc][1]:
+            start = a[0]-1
+            end = a[1]
+            with open(file_path,"r",encoding="utf-8") as file:
+                lines[fnc].extend(list(islice(file,start,end)))
+    else:
+        file_path = (root / Path(fnc[0])).resolve()
         with open(file_path,"r",encoding="utf-8") as file:
+            if fnc[1][0]==0:
+                start = 0
+            else:
+                start = fnc[1][0]-1
+            end = fnc[1][1]
             lines[fnc].extend(list(islice(file,start,end)))
-        for line in lines[fnc]:
-            t+=len(line)
-    return int(t/3.5) #this figure was given by gemini as an estimate after compiling various resources
+    for i in lines[fnc]:
+        t += len(i)
+    return int(t/4) #this figure was given by gemini as an estimate after compiling various resources
 
-def ctx_bfs(fnc,token_budget):
+def ctx_bfs(flist,token_budget):
     global callers
     global callees
     dq = deque()
-    dq.append(fnc)
     visited = set()
-    visited.add(fnc)
-    token_budget -= find_tokens(fnc)
-    append_context(fnc)
+    for i in flist:
+        dq.append(i)
+        visited.add(i)
+        token_budget -= find_tokens(i)
+        append_context(i)
     while dq and token_budget>0:
         el = dq.popleft()
+        if isinstance(el,tuple):
+            continue
         hold = []
         if callers.get(el,False):
             for i in callers[el]:
@@ -52,7 +68,7 @@ def ctx_bfs(fnc,token_budget):
                 if j not in visited:
                     req = find_tokens(j)
                     hold.append((req,j))
-        hold.sort()
+        hold.sort(key=lambda x:x[0])
         for k in hold:
             if(k[0]<=token_budget and k[1] not in visited):
                 dq.append(k[1])
@@ -63,7 +79,7 @@ def ctx_bfs(fnc,token_budget):
                 break
     return list(visited)
 
-def init_context(repo_path,fnc,token_budget):
+def init_context(repo_path,token_budget):
     global callers
     global callees
     global fstash
@@ -80,5 +96,6 @@ def init_context(repo_path,fnc,token_budget):
     with open("context.md","w",encoding="utf-8") as file:
         file.write("#CodeFocus Context\n\n")
     # git diff then isolate function call ctx_bfs and convert this to context
-    print(ctx_bfs(fnc,token_budget))
+    flist = get_fnc(repo_path)
+    ctx_bfs(flist,token_budget)
     
