@@ -79,7 +79,7 @@ def ctx_bfs(flist,token_budget):
                 break
     return list(visited)
 
-def init_context(repo_path,token_budget):
+def init_context(repo_path,token_budget, f_id = ""):
     global callers
     global callees
     global fstash
@@ -94,8 +94,11 @@ def init_context(repo_path,token_budget):
     with open("fstash.json","r") as f:
         fstash = json.load(f)
     with open("context.md","w",encoding="utf-8") as file:
-        file.write("#CodeFocus Context\n\n")
+        file.write("# CodeFocus Context\n\n")
     # git diff then isolate function call ctx_bfs and convert this to context
-    flist = get_fnc(repo_path)
+    if f_id == "":
+        flist = get_fnc(repo_path)
+    else:
+        flist = [f_id]
     ctx_bfs(flist,token_budget)
     
