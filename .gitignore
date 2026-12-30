@@ -1,0 +1,5 @@
+*.json
+context.md
+.venv/
+
+__pycache__/
