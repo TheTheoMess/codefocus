@@ -5,6 +5,7 @@ fstash = {}
 nametof = {} #all id of func given some name
 callers = {} #callers[i] call i
 callees = {} #callees[i] get called by i
+skip = {".git",".venv","__pycache__","venv","node_modules"}
 def toflookup(name,filead):
     global nametof
     res = set() #use set() for empty set
@@ -79,12 +80,13 @@ def f_trvrsl(node, prefix = "", clsname = ""):
         f_trvrsl(child,prefix,clsname)
 
 def root_trvrsl(root, rprefix="."): #Path object, path w/ '/'
+    global skip
     if root==None:
         return
     for item in root.iterdir():
-        if item.is_dir():
+        if item.is_dir() and not item.name in skip:
             root_trvrsl(item, rprefix + "/" + item.name)
-        elif item.is_file() and item.suffix == ".py":
+        elif item.is_file() and item.suffix == ".py" and not item.name in skip:
             prefix = rprefix + "/" + item.name
             try:
                 tree = ast.parse(open(item,encoding="utf-8").read())

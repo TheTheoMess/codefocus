@@ -1,7 +1,7 @@
 import subprocess
 import json
 def get_diff(abs_path):
-    s1 = subprocess.run(["git","-C", abs_path, "diff","HEAD","-U0"],capture_output=True,text=True)
+    s1 = subprocess.run(["git","-C", abs_path, "diff","--relative","HEAD","-U0"],capture_output=True,text=True, encoding="utf-8")
     raw_str = s1.stdout
     res = {}
     vec = raw_str.splitlines()
@@ -9,11 +9,14 @@ def get_diff(abs_path):
     addr = ""
     for i in range(0, len(vec)):
         if vec[i][0:13]=="+++ /dev/null":
-            switch=1
+            switch = 1
         elif vec[i][0:5]=="+++ b":
-            addr = "."+vec[i][5:len(vec[i])]
-            res[addr] = set()
-            switch = 0
+            if(vec[i].rstrip().endswith(".py")):
+                switch = 0
+                addr = "."+vec[i].rstrip()[5:]
+                res[addr] = set()
+            else:
+                switch = 1
         elif vec[i][0:3]=="@@ " and switch==0:
             j = vec[i].split(" ")
             k = j[2][1:len(j[2])].split(",")
